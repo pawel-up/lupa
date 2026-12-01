@@ -81,7 +81,7 @@
     "magic-string": "^1.1.0",
     "playwright": "^1.60.0",
     "serialize-error": "^13.0.1",
-    "string-width": "^8.2.1",
+    "string-width": "^9.0.0",
     "supports-color": "^11.0.0",
     "vite": "^8.0.13"
   },
