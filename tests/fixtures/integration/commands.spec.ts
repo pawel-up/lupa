@@ -262,4 +262,55 @@ test.group('Browser Commands', (group) => {
       input.remove()
     }
   })
+
+  test('locator.dragTo performs HTML5 drag-and-drop with interpolated steps', async ({ assert }) => {
+    const wrapper = document.createElement('div')
+    wrapper.style.display = 'flex'
+    wrapper.style.gap = '40px'
+
+    const source = document.createElement('div')
+    source.id = 'drag-source'
+    source.draggable = true
+    source.style.width = '60px'
+    source.style.height = '60px'
+    source.textContent = 'Drag'
+
+    const target = document.createElement('div')
+    target.id = 'drag-target'
+    target.style.width = '80px'
+    target.style.height = '80px'
+    target.textContent = 'Drop'
+
+    wrapper.append(source, target)
+    document.body.appendChild(wrapper)
+
+    let dragStarted = false
+    let dragOverCount = 0
+    let dropped = false
+    let transferred = ''
+
+    source.addEventListener('dragstart', (e) => {
+      dragStarted = true
+      e.dataTransfer?.setData('text/plain', 'payload')
+    })
+    target.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      dragOverCount++
+    })
+    target.addEventListener('drop', (e) => {
+      e.preventDefault()
+      dropped = true
+      transferred = e.dataTransfer?.getData('text/plain') ?? ''
+    })
+
+    try {
+      await query({ css: '#drag-source' }).dragTo(query({ css: '#drag-target' }), { steps: 5 })
+      assert.isTrue(dragStarted)
+      assert.isAbove(dragOverCount, 0)
+      assert.isTrue(dropped)
+      assert.equal(transferred, 'payload')
+    } finally {
+      wrapper.remove()
+    }
+  })
 })

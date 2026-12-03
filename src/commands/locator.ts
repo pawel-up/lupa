@@ -376,6 +376,14 @@ export interface DragToOptions extends TimeoutOption, ForceOption, TrialOption {
      */
     y: number
   }
+
+  /**
+   * Defaults to 1. Sends `n` interpolated `mousemove` events to represent travel between the `mousedown` and `mouseup`
+   * of the drag. When set to 1, emits a single `mousemove` event at the destination location.
+   *
+   * Increasing `steps` (e.g. `10`) improves reliability for HTML5 drag-and-drop interactions, particularly in Firefox.
+   */
+  steps?: number
 }
 
 /**

@@ -1,6 +1,6 @@
 import { test, describe, beforeEach, afterEach } from 'node:test'
 import * as assert from 'node:assert'
-import { query } from '../../../src/commands/locator.js'
+import { query, type DragToOptions } from '../../../src/commands/locator.js'
 
 describe('Locator', () => {
   let rpcCalls: { command: string; payload: any }[] = []
@@ -206,6 +206,25 @@ describe('Locator', () => {
         args: {
           targetQuery: { testId: 'droppable' },
           options: { timeout: 300 },
+        },
+      },
+    })
+  })
+
+  test('dragTo forwards steps option and DragToOptions accepts steps', async () => {
+    const options: DragToOptions = { timeout: 300, steps: 10 }
+    const loc = query({ testId: 'draggable' })
+    const target = query({ testId: 'droppable' })
+    await loc.dragTo(target, options)
+    assert.strictEqual(rpcCalls.length, 1)
+    assert.deepStrictEqual(rpcCalls[0], {
+      command: 'locator',
+      payload: {
+        action: 'dragTo',
+        query: { testId: 'draggable' },
+        args: {
+          targetQuery: { testId: 'droppable' },
+          options: { timeout: 300, steps: 10 },
         },
       },
     })

@@ -139,14 +139,15 @@ const bin = query({ testId: 'trash-bin' })
 await item.dragTo(bin)
 ```
 
-#### Custom Positions
+#### Custom Positions & Interpolated Steps
 
-By default, Lupa drags from a visible point on the source element to a visible point on the target element. You can specify exact relative coordinates (relative to the top-left corner of the element's padding box) using `sourcePosition` and `targetPosition`:
+By default, Lupa drags from a visible point on the source element to a visible point on the target element. You can specify exact relative coordinates (relative to the top-left corner of the element's padding box) using `sourcePosition` and `targetPosition`, and use `steps` to send interpolated `mousemove` events (recommended for reliable HTML5 drag-and-drop in Firefox):
 
 ```ts
 await item.dragTo(bin, {
   sourcePosition: { x: 10, y: 10 },
-  targetPosition: { x: 50, y: 50 }
+  targetPosition: { x: 50, y: 50 },
+  steps: 10
 })
 ```
 
