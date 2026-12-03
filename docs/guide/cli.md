@@ -32,6 +32,7 @@ You can narrow down what gets executed using various filters:
 - `--watch`: Watch for file changes and intelligently re-run affected tests.
 - `--bail`: Exit early when a test fails.
 - `--timeout <duration>`: Define a default timeout for all tests.
+- `--global-timeout <ms>`: Define global timeout in milliseconds for the entire test run (defaults to `120000`; set to `0` or `false` to disable). Overrides `globalTimeout` in `lupa.config.ts`.
 - `--retries <count>`: Define default retries for all tests.
 
 ### Runner Options

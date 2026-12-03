@@ -44,6 +44,10 @@ declare module '@pawel-up/lupa/testing' {
 ### `defineConfig`
 The `defineConfig` method sets up the Lupa runner configuration object which the CLI dynamically resolves and executes. You must provide the `files` array (glob patterns pointing to your tests) and any required `testPlugins`.
 
+Common timeout options in `defineConfig`:
+- `timeout`: Default per-test timeout in milliseconds (defaults to `2000`; can be overridden per test or via `--timeout`).
+- `globalTimeout`: Maximum duration in milliseconds for an entire non-watch test run (defaults to `120_000`; set to `0` or `false` to disable, or override via `--global-timeout <ms>`).
+
 ## Writing your first test
 
 As per your configuration above, your tests should be placed in `tests/browser/` and end with `.spec.ts`.

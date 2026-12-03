@@ -37,6 +37,10 @@ export type CLIArgs = {
    */
   timeout?: string
   /**
+   * Global timeout for the entire test run in milliseconds (0 disables the global timeout)
+   */
+  globalTimeout?: string | number
+  /**
    * Number of retries
    */
   retries?: string
@@ -280,6 +284,25 @@ export interface BaseConfig {
   timeout?: number
 
   /**
+   * Maximum total duration in milliseconds for the entire test run (non-watch mode).
+   * Defaults to `120_000` (2 minutes). Set to `0` or `false` to disable the global timeout.
+   *
+   * @useWhen
+   * - Running large multi-browser suites or CI pipelines that legitimately take longer than 2 minutes.
+   *
+   * @dontUseWhen
+   * - A single test is hanging; configure per-test or per-suite `timeout` instead.
+   *
+   * @example
+   * ```ts
+   * export default defineConfig({
+   *   globalTimeout: 300_000, // 5 minutes
+   * })
+   * ```
+   */
+  globalTimeout?: number | false
+
+  /**
    * The retries to apply on all the tests, unless overwritten explicitly
    */
   retries?: number
@@ -495,8 +518,14 @@ export interface TestSuite {
  * BaseConfig after normalized by the config manager
  */
 export type NormalizedBaseConfig = Required<
-  Omit<BaseConfig, 'reporters' | 'viteConfig' | 'vite' | 'coverage' | 'harness' | 'configPath'>
+  Omit<BaseConfig, 'reporters' | 'viteConfig' | 'vite' | 'coverage' | 'harness' | 'configPath' | 'globalTimeout'>
 > & {
+  /**
+   * Maximum total duration in milliseconds for the entire test run.
+   * `0` disables the global timeout.
+   */
+  globalTimeout: number
+
   /**
    * Path to the Lupa configuration file.
    */

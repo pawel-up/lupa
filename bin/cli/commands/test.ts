@@ -22,6 +22,8 @@ ${colors.yellow('Examples:')}
   $ npx lupa test --watch                                  ${colors.dim('# Watch for file changes and re-run tests')}
   $ npx lupa test --coverage                               ${colors.dim('# Run tests with coverage reporting')}
   $ npx lupa test --reporters html                         ${colors.dim('# Run tests with html reporter')}
+  $ npx lupa test --timeout 5000                           ${colors.dim('# Override default per-test timeout (ms)')}
+  $ npx lupa test --global-timeout 300000                  ${colors.dim('# Override global run timeout (ms, 0 or false to disable)')}
   $ npx lupa test --config lupa.config.ts                  ${colors.dim('# Run tests with a custom config file')}
   $ npx lupa test --silent                                 ${colors.dim('# Run tests suppressing browser console logs')}
 `
@@ -32,6 +34,7 @@ ${colors.yellow('Notes:')}
   - When groups and tests filters are applied together, tests are first filtered by
     group title and then by test title.
   - The timeout defined on test object takes precedence over the ${colors.green('--timeout')} flag.
+  - The ${colors.green('--global-timeout')} flag overrides ${colors.green('globalTimeout')} in config (default: 120000ms; 0 or false disables it).
   - The retries defined on test object takes precedence over the ${colors.green('--retries')} flag.
   - The ${colors.green('--files')} flag or positional arguments check for file names matching the filter substring.
   - The ${colors.green('--tags')} filter runs tests that have one or more of the supplied tags.
@@ -48,6 +51,10 @@ export const testCommand = new Command('test')
   .option('--tags <tags...>', 'Filter tests by tags')
   .option('--files <files...>', 'Filter tests by the file name')
   .option('--timeout <duration>', 'Define default timeout for all tests')
+  .option(
+    '--global-timeout <ms>',
+    'Define global timeout in milliseconds for the entire test run (default: 120000, 0 or false to disable)'
+  )
   .option('--retries <count>', 'Define default retries for all tests')
   .option('--reporters <names...>', 'Activate one or more test reporters')
   .addOption(

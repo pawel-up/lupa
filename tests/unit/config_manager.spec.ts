@@ -11,10 +11,94 @@ test('ConfigManager', async (t) => {
     const hydrated = manager.hydrate()
 
     assert.strictEqual(hydrated.timeout, 2000)
+    assert.strictEqual(hydrated.globalTimeout, 120_000)
     assert.strictEqual(hydrated.retries, 0)
     assert.ok(hydrated.reporters.list.length > 0)
     assert.deepStrictEqual(hydrated.filters, {})
     assert.ok('files' in hydrated)
+  })
+
+  await t.test('supports configurable globalTimeout in config and CLI args', () => {
+    const fromConfig = new ConfigManager({ files: [], globalTimeout: 300_000 }, { _: [] }).hydrate()
+    assert.strictEqual(fromConfig.globalTimeout, 300_000)
+
+    const disabledByFalse = new ConfigManager({ files: [], globalTimeout: false }, { _: [] }).hydrate()
+    assert.strictEqual(disabledByFalse.globalTimeout, 0)
+
+    const disabledByZero = new ConfigManager({ files: [], globalTimeout: 0 }, { _: [] }).hydrate()
+    assert.strictEqual(disabledByZero.globalTimeout, 0)
+
+    const cliOverrides = new ConfigManager(
+      { files: [], globalTimeout: 300_000 },
+      { _: [], globalTimeout: '600000' }
+    ).hydrate()
+    assert.strictEqual(cliOverrides.globalTimeout, 600_000)
+
+    const cliDisablesWithZero = new ConfigManager(
+      { files: [], globalTimeout: 300_000 },
+      { _: [], globalTimeout: '0' }
+    ).hydrate()
+    assert.strictEqual(cliDisablesWithZero.globalTimeout, 0)
+
+    const cliDisablesWithFalse = new ConfigManager(
+      { files: [], globalTimeout: 300_000 },
+      { _: [], globalTimeout: 'false' }
+    ).hydrate()
+    assert.strictEqual(cliDisablesWithFalse.globalTimeout, 0)
+  })
+
+  await t.test('throws on invalid globalTimeout values', () => {
+    assert.throws(
+      () => new ConfigManager({ files: [], globalTimeout: -1 }, { _: [] }).hydrate(),
+      /Invalid globalTimeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [], globalTimeout: 2_147_483_648 }, { _: [] }).hydrate(),
+      /Invalid globalTimeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [], globalTimeout: Infinity }, { _: [] }).hydrate(),
+      /Invalid globalTimeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [] }, { _: [], globalTimeout: '-100' }).hydrate(),
+      /Invalid --global-timeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [] }, { _: [], globalTimeout: 'abc' }).hydrate(),
+      /Invalid --global-timeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [] }, { _: [], globalTimeout: '' }).hydrate(),
+      /Invalid --global-timeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [] }, { _: [], globalTimeout: '   ' }).hydrate(),
+      /Invalid --global-timeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [] }, { _: [], globalTimeout: '2147483648' }).hydrate(),
+      /Invalid --global-timeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [], globalTimeout: 0.5 }, { _: [] }).hydrate(),
+      /Invalid globalTimeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [], globalTimeout: 1.5 }, { _: [] }).hydrate(),
+      /Invalid globalTimeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [] }, { _: [], globalTimeout: '0.5' }).hydrate(),
+      /Invalid --global-timeout value/
+    )
+    assert.throws(
+      () => new ConfigManager({ files: [] }, { _: [], globalTimeout: '1.5' }).hydrate(),
+      /Invalid --global-timeout value/
+    )
+
+    const maxValid = new ConfigManager({ files: [] }, { _: [], globalTimeout: '2147483647' }).hydrate()
+    assert.strictEqual(maxValid.globalTimeout, 2_147_483_647)
   })
 
   await t.test('merges CLI filters', () => {

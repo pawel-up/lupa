@@ -1,11 +1,10 @@
 import { Emitter } from '../testing/emitter.js'
 import type { RunnerEvents } from '../types.js'
+import { DEFAULT_GLOBAL_TIMEOUT } from './config_manager.js'
 import { Runner } from './runner.js'
 import debug from './debug.js'
 import type { Orchestrator } from './orchestrator.js'
 import type { TestPoolManager } from './test_pool_manager.js'
-
-const DEFAULT_GLOBAL_TIMEOUT = 120_000
 
 /**
  * Handles test suite execution cycles, reporter registration, tag/title filtering,
@@ -148,14 +147,20 @@ export class TestExecutor {
       await cli.replayCachedEventsForUnchangedFiles(this.activeNodeEmitter, config.filters.files)
     }
 
-    if (!this.#orchestrator.isWatchMode) {
+    const globalTimeoutMs = config.globalTimeout ?? DEFAULT_GLOBAL_TIMEOUT
+    if (!this.#orchestrator.isWatchMode && globalTimeoutMs > 0) {
       this.globalTimeout = setTimeout(async () => {
-        console.error('\n\nGlobal timeout reached. The test run took too long and was forcefully terminated.')
-        console.error('Consider increasing the timeout or checking for infinite loops in your tests.\n')
+        console.error(
+          `\n\nGlobal timeout of ${globalTimeoutMs}ms reached. The test run took too long and was forcefully terminated.`
+        )
+        console.error(
+          'Consider increasing it via `globalTimeout` in lupa.config.ts or `--global-timeout <ms>` ' +
+            '(set to 0 to disable), or check for infinite loops in your tests.\n'
+        )
 
         this.#orchestrator.resolveCompletion(1)
         await this.#orchestrator.shutdown(1)
-      }, DEFAULT_GLOBAL_TIMEOUT)
+      }, globalTimeoutMs)
       this.globalTimeout?.unref()
     }
 

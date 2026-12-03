@@ -8,11 +8,22 @@ export const NOOP = () => {
 }
 
 /**
+ * Default maximum duration in milliseconds for a single non-watch test run (2 minutes).
+ */
+export const DEFAULT_GLOBAL_TIMEOUT = 120_000
+
+/**
+ * Maximum delay supported by Node.js 32-bit signed `setTimeout` timers (~24.8 days).
+ */
+const MAX_GLOBAL_TIMEOUT = 2_147_483_647
+
+/**
  * Defaults to use for configuration
  */
 const DEFAULTS = {
   files: [],
   timeout: 2000,
+  globalTimeout: DEFAULT_GLOBAL_TIMEOUT,
   retries: 0,
   testPlugins: [],
   runnerPlugins: [],
@@ -103,6 +114,62 @@ export class ConfigManager {
   }
 
   /**
+   * Parses and validates the `--global-timeout` CLI flag.
+   */
+  #getCLIGlobalTimeout(): number | undefined {
+    if (this.#cliArgs.globalTimeout === undefined) {
+      return undefined
+    }
+
+    const raw = String(this.#cliArgs.globalTimeout).trim()
+    if (raw === 'false') {
+      return 0
+    }
+
+    if (raw === '') {
+      throw new Error(
+        `Invalid --global-timeout value "${this.#cliArgs.globalTimeout}". Expected a non-negative integer number of milliseconds up to ${MAX_GLOBAL_TIMEOUT} (or 0 / false to disable).`
+      )
+    }
+
+    const value = Number(raw)
+    if (!Number.isInteger(value) || value < 0 || value > MAX_GLOBAL_TIMEOUT) {
+      throw new Error(
+        `Invalid --global-timeout value "${this.#cliArgs.globalTimeout}". Expected a non-negative integer number of milliseconds up to ${MAX_GLOBAL_TIMEOUT} (or 0 / false to disable).`
+      )
+    }
+    return value
+  }
+
+  /**
+   * Resolves the effective global timeout in milliseconds, normalizing `false` to `0`.
+   */
+  #resolveGlobalTimeout(cliGlobalTimeout: number | undefined): number {
+    if (cliGlobalTimeout !== undefined) {
+      return cliGlobalTimeout
+    }
+
+    if (this.#config.globalTimeout === false) {
+      return 0
+    }
+
+    if (this.#config.globalTimeout !== undefined) {
+      if (
+        !Number.isInteger(this.#config.globalTimeout) ||
+        this.#config.globalTimeout < 0 ||
+        this.#config.globalTimeout > MAX_GLOBAL_TIMEOUT
+      ) {
+        throw new Error(
+          `Invalid globalTimeout value "${this.#config.globalTimeout}". Expected a non-negative integer number of milliseconds up to ${MAX_GLOBAL_TIMEOUT}, or 0 / false to disable.`
+        )
+      }
+      return this.#config.globalTimeout
+    }
+
+    return DEFAULTS.globalTimeout
+  }
+
+  /**
    * Returns the retries from the CLI args
    */
   #getCLIRetries(): number | undefined {
@@ -132,6 +199,7 @@ export class ConfigManager {
     const cliFilters = this.#getCLIFilters()
     const cliRetries = this.#getCLIRetries()
     const cliTimeout = this.#getCLITimeout()
+    const cliGlobalTimeout = this.#getCLIGlobalTimeout()
     const cliReporters = this.#getCLIReporters()
 
     const cliViteConfig = typeof this.#cliArgs.viteConfig === 'string' ? this.#cliArgs.viteConfig : undefined
@@ -198,6 +266,7 @@ export class ConfigManager {
       refiner: this.#config.refiner ?? new Refiner(),
       retries: cliRetries ?? this.#config.retries ?? DEFAULTS.retries,
       timeout: cliTimeout ?? this.#config.timeout ?? DEFAULTS.timeout,
+      globalTimeout: this.#resolveGlobalTimeout(cliGlobalTimeout),
       testPlugins: this.#config.testPlugins ?? DEFAULTS.testPlugins,
       runnerPlugins: this.#config.runnerPlugins ?? DEFAULTS.runnerPlugins,
       reporters: this.#config.reporters
