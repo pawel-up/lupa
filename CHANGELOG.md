@@ -1,3 +1,21 @@
+# [0.10.0](https://github.com/pawel-up/lupa/compare/v0.9.3...v0.10.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **telemetry:** scope URL stripping to Vite dev server origins ([f0fbd9d](https://github.com/pawel-up/lupa/commit/f0fbd9d0232ef354b88c2d7287b8fe606e46e4e6))
+
+
+### Features
+
+* **locator:** add steps option to dragTo for interpolated mousemove events ([cb7cf74](https://github.com/pawel-up/lupa/commit/cb7cf7499e9efc0b02da6b790ff9a204c40acd26))
+* **runner:** add configurable globalTimeout and --global-timeout flag ([a0c7247](https://github.com/pawel-up/lupa/commit/a0c72479e257f52a80a2f34d24f7f08d3cbcb009))
+
+
+### Performance Improvements
+
+* **runner:** improve watch-mode test caching and Vite 8 module graph traversal ([e9602ab](https://github.com/pawel-up/lupa/commit/e9602ab41f8bddcf58798511b494d91163698998))
+
 ## [0.9.3](https://github.com/pawel-up/lupa/compare/v0.9.2...v0.9.3) (2026-10-20)
 
 
