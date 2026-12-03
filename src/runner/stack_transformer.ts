@@ -2,6 +2,13 @@ import type { ViteDevServer } from 'vite'
 import { resolve, dirname } from 'node:path'
 
 /**
+ * Checks whether a stack line represents a JS stack frame rather than an error message header.
+ */
+export function isStackFrameLine(line: string): boolean {
+  return /^\s*at\s+/.test(line) || /@https?:\/\//.test(line) || /^\s*https?:\/\//.test(line)
+}
+
+/**
  * Transforms a browser stack trace into filesystem-friendly paths
  * with accurate source-mapped line numbers.
  *
@@ -12,11 +19,18 @@ import { resolve, dirname } from 'node:path'
  * @param vite Vite dev server instance
  * @param cwd Current working directory
  * @param stack Stack trace to transform
+ * @param viteOrigins Optional known Vite dev server origins to restrict URL rewriting
  * @returns Transformed stack trace
  */
-export async function transformBrowserStack(vite: ViteDevServer, cwd: string, stack: string): Promise<string> {
+export async function transformBrowserStack(
+  vite: ViteDevServer,
+  cwd: string,
+  stack: string,
+  viteOrigins?: readonly string[]
+): Promise<string> {
   const { TraceMap, originalPositionFor } = await import('@jridgewell/trace-mapping')
   const clientGraph = vite.environments?.client?.moduleGraph
+  const allowedOrigins = viteOrigins && viteOrigins.length > 0 ? new Set(viteOrigins) : undefined
   const lines = stack.split('\n')
   const transformed: string[] = []
 
@@ -31,11 +45,20 @@ export async function transformBrowserStack(vite: ViteDevServer, cwd: string, st
       continue
     }
 
+    if (!isStackFrameLine(line)) {
+      transformed.push(line)
+      continue
+    }
+
     // Extract URL + line + column from the stack frame
     // Handles both `(url:line:col)` and bare `url:line:col`
     const urlMatch = line.match(/(https?:\/\/[^/]+)(\/[^\s)]*?):(\d+):(\d+)/)
     if (urlMatch) {
       const [, origin, urlPath, lineStr, colStr] = urlMatch
+      if (allowedOrigins && !allowedOrigins.has(origin) && !urlPath.startsWith('/@fs/')) {
+        transformed.push(line)
+        continue
+      }
       // Strip query params (e.g. ?import) for module lookup
       const cleanPath = urlPath.replace(/\?[^:]*$/, '')
 
