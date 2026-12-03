@@ -13,9 +13,35 @@ import supportsColor from 'supports-color'
 import { parse } from 'error-stack-parser-es'
 import { type Colors } from '@poppinss/colors/types'
 import { fileURLToPath } from 'node:url'
+import type { ViteDevServer } from 'vite'
 
 // import { Group } from '../testing/group/main.js'
 // import type { Runner } from '../runner/runner.js'
+
+/**
+ * Minimal Vite module graph node shape shared across runner dependency and importer traversals.
+ */
+export interface ViteModuleGraphNodeLike {
+  file?: string | null
+  lastHMRTimestamp?: number
+  importedModules?: Iterable<ViteModuleGraphNodeLike>
+  importers?: Iterable<ViteModuleGraphNodeLike>
+}
+
+/**
+ * Minimal Vite module graph shape supporting both Vite 8 client environments and legacy `vite.moduleGraph`.
+ */
+export interface ViteModuleGraphLike {
+  getModulesByFile(file: string): ReadonlySet<ViteModuleGraphNodeLike> | undefined
+}
+
+/**
+ * Returns the active client module graph for a Vite dev server, preferring Vite 8's
+ * `environments.client.moduleGraph` and falling back to legacy `vite.moduleGraph`.
+ */
+export function getViteClientModuleGraph(viteServer?: ViteDevServer): ViteModuleGraphLike | undefined {
+  return viteServer?.environments?.client?.moduleGraph ?? viteServer?.moduleGraph
+}
 
 export const colors: Colors = supportsColor.stdout ? useColors.ansi() : useColors.silent()
 

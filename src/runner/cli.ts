@@ -1,12 +1,13 @@
 import { type BrowserType, chromium, firefox, webkit, type Browser } from 'playwright'
 import type { Key } from 'node:readline'
+import { fileURLToPath } from 'node:url'
 import type { ViteDevServer } from 'vite'
 import { Emitter } from '../testing/emitter.js'
 import type { RunnerEvents } from '../types.js'
 import { FilesManager } from './files_manager.js'
 import debug from './debug.js'
 import { CommandsHandler } from '../commands/rpc_handler.js'
-import { colors, matchesPath } from './helpers.js'
+import { colors, getViteClientModuleGraph, matchesPath, type ViteModuleGraphNodeLike } from './helpers.js'
 import { Runner } from './runner.js'
 import type { Orchestrator } from './orchestrator.js'
 
@@ -46,6 +47,13 @@ export class Cli {
 
   get originalFilesFilter(): string[] | undefined {
     return this.#originalFilesFilter
+  }
+
+  /**
+   * Returns `true` while buffered events for unchanged files are being replayed.
+   */
+  public get isReplaying(): boolean {
+    return this.#isReplaying
   }
 
   /**
@@ -273,36 +281,42 @@ export class Cli {
   }
 
   /**
-   * Traverse Vite's module graph to find all test files that import the changed file.
+   * Traverses Vite's module graph to find all test files that import the changed file,
+   * including paths routed through virtual modules (`file == null`).
    */
-  async #getAffectedTestFiles(changedFile: string): Promise<string[]> {
+  public async getAffectedTestFiles(changedFile: string): Promise<string[]> {
     const allTestFiles = await this.#getAllTestFiles()
 
     // Create a map of absolute paths to our known test files for fast lookup
-    const testFilePaths = new Set(allTestFiles.map((f) => f.pathname))
+    const testFilePaths = new Set(allTestFiles.map((f) => fileURLToPath(f)))
     const affected = new Set<string>()
 
-    const mods = this.#orchestrator.vite?.moduleGraph.getModulesByFile(changedFile)
+    const moduleGraph = getViteClientModuleGraph(this.#orchestrator.vite)
+    const mods = moduleGraph?.getModulesByFile(changedFile)
     if (!mods || mods.size === 0) {
       return [] // No modules depend on this yet
     }
 
-    // BFS traversal up the importers tree
-    const visited = new Set<string>()
-    const queue = Array.from(mods)
+    // BFS traversal up the importers tree by node identity so virtual modules are traversed
+    const visitedNodes = new Set<ViteModuleGraphNodeLike>()
+    const queue: ViteModuleGraphNodeLike[] = []
+    for (const mod of mods) {
+      queue.push(mod)
+    }
 
-    while (queue.length > 0) {
-      const mod = queue.shift()
-      if (!mod || !mod.file || visited.has(mod.file)) continue
+    let index = 0
+    while (index < queue.length) {
+      const mod = queue[index++]
+      if (!mod || visitedNodes.has(mod)) continue
 
-      visited.add(mod.file)
+      visitedNodes.add(mod)
 
       // Is this module itself a test file?
-      if (testFilePaths.has(mod.file)) {
+      if (mod.file && testFilePaths.has(mod.file)) {
         affected.add(mod.file)
       }
 
-      // Add all its importers to the queue
+      // Add all its importers to the queue even when mod.file is null (virtual modules)
       if (mod.importers) {
         for (const importer of mod.importers) {
           queue.push(importer)
@@ -313,14 +327,40 @@ export class Cli {
     return Array.from(affected)
   }
 
-  #onKeypress = async (_str: string | undefined, key: Key): Promise<void> => {
+  /**
+   * Filters out candidate test files whose current content and dependency hash
+   * already has a valid passing entry in `TestCache`.
+   */
+  public async filterUnchangedPassingFiles(files: string[]): Promise<string[]> {
+    const testCache = this.#orchestrator.testCache
+    if (!testCache) {
+      return files
+    }
+
+    const toRun: string[] = []
+    for (const filePath of files) {
+      const hash = await testCache.computeFileHashAsync(filePath, this.#orchestrator.vite)
+      if (!testCache.hasValidPass(filePath, hash)) {
+        toRun.push(filePath)
+      }
+    }
+    return toRun
+  }
+
+  /**
+   * Handles a watch-mode keypress event, invalidating cached test results before re-running on Enter.
+   */
+  public async handleKeypress(key: Key): Promise<void> {
     if (key.ctrl && key.name === 'c') {
       await this.#orchestrator.shutdown(0)
     }
 
     if (key.name === 'return' || key.name === 'enter') {
       if (this.isFocused && this.#focusedPath) {
+        this.#orchestrator.testCache?.invalidate(this.#focusedPath)
         this.#orchestrator.config.filters.files = [this.#focusedPath]
+      } else {
+        this.#orchestrator.testCache?.clear()
       }
       await this.#orchestrator.executeTests()
     } else if (key.name === 'q') {
@@ -338,6 +378,10 @@ export class Cli {
     } else if (key.name === 'd') {
       await this.handleDebugBrowser()
     }
+  }
+
+  #onKeypress = async (_str: string | undefined, key: Key): Promise<void> => {
+    await this.handleKeypress(key)
   }
 
   /**
@@ -429,14 +473,21 @@ export class Cli {
   #pendingWatchFile: string | null = null
   #isExecutingWatch = false
 
+  /**
+   * Queues a changed file path and triggers a debounced watch-mode test run if idle.
+   */
+  public async handleFileChange(file: string): Promise<void> {
+    this.#pendingWatchFile = file
+    await this.#triggerWatchRun()
+  }
+
   async start(): Promise<void> {
     // Keep a reference to the original configured files filters
     this.#orchestrator.config.filters = this.#orchestrator.config.filters || {}
     this.#originalFilesFilter = this.#orchestrator.config.filters.files
 
     this.#orchestrator.vite?.watcher.on('change', (file) => {
-      this.#pendingWatchFile = file
-      this.#triggerWatchRun()
+      void this.handleFileChange(file)
     })
 
     if (!process.stdout.isTTY) return
@@ -466,12 +517,18 @@ export class Cli {
       if (isTestFile) {
         targetFiles = [file]
       } else {
-        const affected = await this.#getAffectedTestFiles(file)
+        const affected = await this.getAffectedTestFiles(file)
         targetFiles = affected
       }
 
       if (targetFiles.length === 0) {
         debug('Ignoring change in %s as no test files depend on it', file)
+        return
+      }
+
+      targetFiles = await this.filterUnchangedPassingFiles(targetFiles)
+      if (targetFiles.length === 0) {
+        debug('Skipping watch re-run for %s: all affected test files have valid cached passes', file)
         return
       }
 

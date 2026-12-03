@@ -336,4 +336,161 @@ test('Cli Focus Mode and Event Filtering', async (t) => {
       assert.deepEqual(replayed, ['/app/tests/superfile.spec.ts'])
     }
   )
+
+  await t.test('filterUnchangedPassingFiles skips files with valid cached passes and keeps others', async () => {
+    const { TestCache } = await import('../../../src/runner/test_cache.js')
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+
+    const workDir = mkdtempSync(join(tmpdir(), 'lupa-cli-cache-'))
+    const passingFile = join(workDir, 'pass.spec.ts')
+    const failingFile = join(workDir, 'fail.spec.ts')
+    const modifiedFile = join(workDir, 'modified.spec.ts')
+    writeFileSync(passingFile, 'export const a = 1')
+    writeFileSync(failingFile, 'export const b = 1')
+    writeFileSync(modifiedFile, 'export const c = 1')
+
+    try {
+      const testCache = new TestCache()
+      testCache.recordResult(passingFile, await testCache.computeFileHashAsync(passingFile), 'pass')
+      testCache.recordResult(failingFile, await testCache.computeFileHashAsync(failingFile), 'fail')
+      testCache.recordResult(modifiedFile, await testCache.computeFileHashAsync(modifiedFile), 'pass')
+
+      // Modify third file after caching
+      writeFileSync(modifiedFile, 'export const c = 2')
+
+      const orchestratorMock = {
+        config: { filters: {} },
+        testCache,
+        vite: undefined,
+      } as unknown as Orchestrator
+
+      const cli = new Cli(orchestratorMock)
+      const filesToRun = await cli.filterUnchangedPassingFiles([passingFile, failingFile, modifiedFile])
+      assert.deepEqual(filesToRun, [failingFile, modifiedFile])
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  })
+
+  await t.test(
+    'getAffectedTestFiles uses environments.client.moduleGraph, traverses virtual modules, and decodes spaces',
+    async () => {
+      const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs')
+      const { join } = await import('node:path')
+      const { tmpdir } = await import('node:os')
+      const { realpathSync } = await import('node:fs')
+
+      const workDir = realpathSync(mkdtempSync(join(tmpdir(), 'lupa cli graph ')))
+      const specFile = join(workDir, 'virtual.spec.ts')
+      const depFile = join(workDir, 'dep.ts')
+      writeFileSync(specFile, 'import "virtual:mock"')
+      writeFileSync(depFile, 'export const val = 1')
+
+      const specNode = { file: specFile, importers: new Set() }
+      const virtualNode = { file: null, importers: new Set([specNode]) }
+      const depNode = { file: depFile, importers: new Set([virtualNode]) }
+
+      const fakeVite = {
+        environments: {
+          client: {
+            moduleGraph: {
+              getModulesByFile: (file: string) => (file === depFile ? new Set([depNode]) : new Set()),
+            },
+          },
+        },
+        moduleGraph: {
+          getModulesByFile: () => new Set(),
+        },
+      }
+
+      const orchestratorMock = {
+        config: { cwd: workDir, files: ['*.spec.ts'], filters: {} },
+        vite: fakeVite,
+      } as unknown as Orchestrator
+
+      try {
+        const cli = new Cli(orchestratorMock)
+        const affected = await cli.getAffectedTestFiles(depFile)
+        assert.deepEqual(affected, [specFile])
+      } finally {
+        rmSync(workDir, { recursive: true, force: true })
+      }
+    }
+  )
+
+  await t.test('handleKeypress on Enter clears cache or invalidates focused file before re-running', async () => {
+    const invalidated: string[] = []
+    let cleared = 0
+    let executed = 0
+
+    const orchestratorMock = {
+      config: { filters: {} as { files?: string[] } },
+      testCache: {
+        invalidate(filePath: string): void {
+          invalidated.push(filePath)
+        },
+        clear(): void {
+          cleared++
+        },
+      },
+      async executeTests(): Promise<void> {
+        executed++
+      },
+    } as unknown as Orchestrator
+
+    const cli = new Cli(orchestratorMock)
+
+    await cli.handleKeypress({ name: 'return', sequence: '\r' })
+    assert.equal(cleared, 1)
+    assert.deepEqual(invalidated, [])
+    assert.equal(executed, 1)
+
+    cli.focusOnFile('/app/tests/focused.spec.ts')
+    await cli.handleKeypress({ name: 'enter', sequence: '\n' })
+    assert.equal(cleared, 1)
+    assert.deepEqual(invalidated, ['/app/tests/focused.spec.ts'])
+    assert.deepEqual(orchestratorMock.config.filters.files, ['/app/tests/focused.spec.ts'])
+    assert.equal(executed, 2)
+  })
+
+  await t.test('handleFileChange skips execution when all affected files have valid cached passes', async () => {
+    const { TestCache } = await import('../../../src/runner/test_cache.js')
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+
+    const workDir = mkdtempSync(join(tmpdir(), 'lupa-watch-skip-'))
+    const specFile = join(workDir, 'cached.spec.ts')
+    writeFileSync(specFile, 'export const v = 1')
+
+    const executedFilters: (string[] | undefined)[] = []
+    const testCache = new TestCache()
+    testCache.recordResult(specFile, await testCache.computeFileHashAsync(specFile), 'pass')
+
+    const orchestratorMock = {
+      isRunning: false,
+      config: { filters: {} as { files?: string[] } },
+      testCache,
+      vite: undefined,
+      async executeTests(): Promise<void> {
+        executedFilters.push(
+          orchestratorMock.config.filters.files ? [...orchestratorMock.config.filters.files] : undefined
+        )
+      },
+    } as unknown as Orchestrator
+
+    try {
+      const cli = new Cli(orchestratorMock)
+      await cli.handleFileChange(specFile)
+      assert.deepEqual(executedFilters, [])
+
+      writeFileSync(specFile, 'export const v = 2')
+      await cli.handleFileChange(specFile)
+      assert.deepEqual(executedFilters, [[specFile]])
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
+  })
 })
