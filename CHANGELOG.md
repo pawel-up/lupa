@@ -1,3 +1,9 @@
+## [0.10.1](https://github.com/pawel-up/lupa/compare/v0.10.0...v0.10.1) (2026-12-16)
+
+### Bug Fixes
+
+* reduce dependencies ([697cd19](https://github.com/pawel-up/lupa/commit/697cd19652c9407c0ca099f2a84c4355f74f1de9))
+
 # [0.10.0](https://github.com/pawel-up/lupa/compare/v0.9.3...v0.10.0) (2026-12-03)
 
 
