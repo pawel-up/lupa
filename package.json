@@ -23,7 +23,7 @@
     "lupa": "./dist/bin/lupa.js"
   },
   "scripts": {
-    "docs": "typedoc && node scripts/patch-docs.js && vitepress build docs",
+    "docs": "vitepress build docs",
     "docs:serve": "vitepress dev docs",
     "test": "npm run test:unit",
     "test:unit": "tsx --test \"tests/unit/**/*.spec.ts\"",
@@ -60,7 +60,7 @@
     "./commands": "./dist/src/commands/index.js"
   },
   "dependencies": {
-    "@inquirer/prompts": "^8.4.3",
+    "@inquirer/prompts": "^10.0.0",
     "@japa/errors-printer": "^4.1.4",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@poppinss/colors": "^4.1.6",
@@ -75,7 +75,6 @@
     "emittery": "^2.0.0",
     "error-stack-parser-es": "^2.0.1",
     "es-module-lexer": "^3.0.3",
-    "fast-glob": "^3.3.3",
     "lit-html": "^3.3.2",
     "log-update": "^8.0.0",
     "magic-string": "^1.1.0",
@@ -91,8 +90,6 @@
     "@commitlint/types": "^21.0.1",
     "@eslint/compat": "^2.0.0",
     "@eslint/js": "^10.0.1",
-    "@semantic-release/changelog": "^7.0.0",
-    "@semantic-release/git": "^11.0.1",
     "@types/chai": "^5.2.3",
     "@types/node": "^26.0.1",
     "eslint": "^10.0.0",
@@ -104,14 +101,11 @@
     "knip": "^6.14.1",
     "lint-staged": "^17.0.5",
     "prettier": "^3.7.3",
-    "semantic-release": "^25.0.3",
     "tsx": "^4.21.0",
-    "typedoc": "^0.28.19",
-    "typedoc-plugin-markdown": "^4.11.0",
-    "typedoc-vitepress-theme": "^1.1.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.48.0",
-    "vitepress": "^1.6.4"
+    "vitepress": "^1.6.4",
+    "vue": "^3.5.47"
   },
   "keywords": [
     "testing",

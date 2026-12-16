@@ -47,9 +47,9 @@ Thumbs.db
 # Linting
 .eslintcache
 # Generated documentation
-/docs/api
 /docs/.vitepress/dist
 /docs/.vitepress/cache
+/docs/.vitepress/.temp
 skills/pawel-up-lupa-workspace
 .agents/skills/
 *-screenshot.png

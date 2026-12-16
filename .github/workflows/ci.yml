@@ -51,7 +51,9 @@ jobs:
         run: npx playwright install --with-deps
 
       - name: Run Node.js Orchestrator & Integration Tests
-        run: NODE_OPTIONS="--test-reporter=dot" npm run test:unit
+        env:
+          NODE_OPTIONS: --test-reporter=dot
+        run: npm run test:unit
 
   release:
     name: Release
@@ -82,4 +84,11 @@ jobs:
       - name: Semantic Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          npx --yes
+          -p semantic-release@26
+          -p @semantic-release/changelog@8
+          -p @semantic-release/git@12
+          semantic-release

@@ -1,7 +1,7 @@
 import { ErrorsPrinter } from '@japa/errors-printer'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import glob from 'fast-glob'
+import { glob } from 'node:fs/promises'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const testsDir = path.resolve(__dirname, '..')
@@ -40,9 +40,11 @@ export async function listAllTestFiles(): Promise<string[]> {
     return cachedTestFiles
   }
 
-  cachedTestFiles = await glob('**/*.spec.ts', {
-    cwd: testsDir,
-  })
+  cachedTestFiles = await Array.fromAsync(
+    glob('**/*.spec.ts', {
+      cwd: testsDir,
+    })
+  )
 
   // The same as FileManager
   cachedTestFiles.sort((current, next) => {
