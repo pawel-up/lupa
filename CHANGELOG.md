@@ -1,3 +1,9 @@
+## [0.10.2](https://github.com/pawel-up/lupa/compare/v0.10.1...v0.10.2) (2026-12-31)
+
+### Bug Fixes
+
+* updating dependencies ([df11b6e](https://github.com/pawel-up/lupa/commit/df11b6e2085fbdc019ec78c4aa33171ce8c2e292))
+
 ## [0.10.1](https://github.com/pawel-up/lupa/compare/v0.10.0...v0.10.1) (2026-12-16)
 
 ### Bug Fixes
